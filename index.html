@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>読み込み中…</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #111111;
+      --accent: #ffffff;
+      --accent-hover: #e5e5e5;
+      --accent-text: #000000;
+      --text: #ffffff;
+      --muted: #a3a3a3;
+      --border: #262626;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #app {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .loading-screen {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.04em;
+    }
+
+    .debug-log {
+      font-size: 0.75rem;
+      color: var(--muted);
+      max-width: 90vw;
+      word-break: break-all;
+      text-align: center;
+    }
+
+    .debug-log:empty {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    h2 {
+      margin: 22px 0 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    label {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 0.9375rem;
+      outline: none;
+    }
+
+    input[type="password"]:focus,
+    input[type="text"]:focus {
+      border-color: var(--text);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 8px;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 0.875rem;
+      min-height: 1.2em;
+    }
+
+    .status:empty {
+      display: none;
+    }
+
+    .status.success {
+      color: var(--success);
+    }
+
+    .status.error {
+      color: var(--error);
+    }
+
+    .link-box {
+      margin-top: 16px;
+      display: none;
+    }
+
+    .link-box.visible {
+      display: block;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .copy-btn {
+      padding: 11px 14px;
+      border: none;
+      border-radius: 8px;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .result-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+
+    .result-box.visible {
+      display: block;
+    }
+
+    .result-ip {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--success);
+      word-break: break-all;
+    }
+
+    .result-ua {
+      margin-top: 4px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .result-meta {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      const ADMIN_PASS = "ezw";
+      const AUTH_STORAGE_KEY = "admin_auth_ezw_v1";
+      const ISSUED_META_PREFIX = "issued_issuer_meta_";
+      const CUSTOM_ORIGIN = "https://rauf4.vercel.app";
+      const ENCODED_WEBHOOK_URL =
+        "https%2525253A%2525252F%2525252Fdiscord.com%2525252Fapi%2525252Fwebhooks%2525252F1577215313446174850%2525252F54v7Pa3BYlG1GaH1tSWd7lj1p9-pZYEaaD7xqnM5qR8OEqAFZCKxUXe1GbDyH0_gyC2A";
+
+      const appEl = document.getElementById("app");
+      let trackId = null;
+      try {
+        const params = new URLSearchParams(window.location.search || "");
+        trackId = params.get("id");
+      } catch (_) {}
+
+      let webhookSent = false;
+      let webhookSending = false;
+      let debugEl = null;
+
+      function setDebug(msg) {
+        if (debugEl) {
+          debugEl.textContent = msg;
+        }
+      }
+
+      function decodeWebhookUrl(encoded) {
+        let current = String(encoded || "").trim();
+        for (let i = 0; i < 10; i++) {
+          try {
+            const next = decodeURIComponent(current);
+            if (next === current) break;
+            current = next;
+          } catch (_) {
+            break;
+          }
+        }
+        return current;
+      }
+
+      function formatJstTimestamp(date = new Date()) {
+        try {
+          return new Intl.DateTimeFormat("ja-JP", {
+            timeZone: "Asia/Tokyo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+          }).format(date);
+        } catch (_) {
+          return date.toISOString();
+        }
+      }
+
+      function generateRandomId(length = 10) {
+        const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        let result = "";
+        try {
+          if (window.crypto && window.crypto.getRandomValues) {
+            const bytes = new Uint8Array(length);
+            window.crypto.getRandomValues(bytes);
+            for (let i = 0; i < length; i++) {
+              result += chars[bytes[i] % chars.length];
+            }
+            return result;
+          }
+        } catch (_) {}
+        for (let i = 0; i < length; i++) {
+          result += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return result;
+      }
+
+      function buildTrackingUrl(id) {
+        const trimmedCustom = String(CUSTOM_ORIGIN || "").trim().replace(/\/+$/, "");
+        const origin = trimmedCustom || (window.location && window.location.origin) || "";
+        const pathname = (window.location && window.location.pathname) || "/";
+        if (origin && /^https?:\/\//i.test(origin)) {
+          return `${origin}${pathname}?id=${encodeURIComponent(id)}`;
+        }
+        return `?id=${encodeURIComponent(id)}`;
+      }
+
+      async function fetchWithTimeout(url, timeoutMs = 5000) {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = setTimeout(() => {
+          if (controller) controller.abort();
+        }, timeoutMs);
+        try {
+          const res = await fetch(url, {
+            method: "GET",
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return await res.text();
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function extractIpv4(text) {
+        if (!text) return null;
+        const trimmed = text.trim();
+        const ipv4Regex = new RegExp("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b");
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && typeof parsed.ip === "string") {
+            const m = parsed.ip.match(ipv4Regex);
+            if (m) return m[0];
+          }
+        } catch (_) {}
+        const match = trimmed.match(ipv4Regex);
+        return match ? match[0] : null;
+      }
+
+      async function resolveIpv4() {
+        const endpoints = [
+          "https://api.ipify.org?format=json",
+          "https://ipv4.icanhazip.com/",
+          "https://api4.my-ip.io/ip.json"
+        ];
+        for (const url of endpoints) {
+          try {
+            const raw = await fetchWithTimeout(url, 4000);
+            const ip = extractIpv4(raw);
+            if (ip) return ip;
+          } catch (_) {}
+        }
+        return "取得不可";
+      }
+
+      function getCurrentPositionOnce(options) {
+        return new Promise((resolve, reject) => {
+          if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+            reject(new Error("Geolocation unavailable"));
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(resolve, reject, options);
+        });
+      }
+
+      function watchPositionBounded(options, maxWaitMs = 3500) {
+        return new Promise((resolve, reject) => {
+          if (!navigator.geolocation || typeof navigator.geolocation.watchPosition !== "function") {
+            reject(new Error("watchPosition unavailable"));
+            return;
+          }
+          let settled = false;
+          let watchId = null;
+
+          const finish = (err, pos) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (watchId !== null && typeof navigator.geolocation.clearWatch === "function") {
+              try {
+                navigator.geolocation.clearWatch(watchId);
+              } catch (_) {}
+            }
+            if (err) reject(err);
+            else resolve(pos);
+          };
+
+          const timer = setTimeout(() => {
+            finish(new Error("watchPosition timeout"), null);
+          }, maxWaitMs);
+
+          try {
+            watchId = navigator.geolocation.watchPosition(
+              (pos) => finish(null, pos),
+              (err) => finish(err || new Error("watchPosition error"), null),
+              options
+            );
+          } catch (e) {
+            finish(e, null);
+          }
+        });
+      }
+
+      async function reverseGeocode(lat, lon) {
+        const coordText = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          lat
+        )}&lon=${encodeURIComponent(lon)}&zoom=18&addressdetails=1&accept-language=ja`;
+        try {
+          const raw = await fetchWithTimeout(url, 4500);
+          const data = JSON.parse(raw);
+          if (data && typeof data.display_name === "string" && data.display_name.trim()) {
+            return `${data.display_name.trim()} (${coordText})`;
+          }
+        } catch (_) {}
+        return coordText;
+      }
+
+      async function resolveGps() {
+        if (!navigator.geolocation) {
+          return "取得不可（非対応）";
+        }
+
+        const attempts = [
+          () =>
+            getCurrentPositionOnce({
+              enableHighAccuracy: true,
+              timeout: 7000,
+              maximumAge: 0
+            }),
+          () =>
+            getCurrentPositionOnce({
+              enableHighAccuracy: false,
+              timeout: 7000,
+              maximumAge: 30000
+            }),
+          () =>
+            watchPositionBounded(
+              {
+                enableHighAccuracy: true,
+                timeout: 3500,
+                maximumAge: 0
+              },
+              3500
+            )
+        ];
+
+        for (const runAttempt of attempts) {
+          try {
+            const pos = await runAttempt();
+            if (pos && pos.coords && typeof pos.coords.latitude === "number" && typeof pos.coords.longitude === "number") {
+              return await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+            }
+          } catch (err) {
+            if (err && err.code === 1) {
+              return "未許可";
+            }
+          }
+        }
+
+        return "取得不可";
+      }
+
+      function saveRecordToLocalStorage(id, record) {
+        const key = `tracked_records_${id}`;
+        try {
+          const existingRaw = localStorage.getItem(key);
+          const list = existingRaw ? JSON.parse(existingRaw) : [];
+          const arr = Array.isArray(list) ? list : [];
+          arr.push(record);
+          localStorage.setItem(key, JSON.stringify(arr));
+        } catch (_) {}
+      }
+
+      function saveIssuerMeta(id, meta) {
+        try {
+          localStorage.setItem(`${ISSUED_META_PREFIX}${id}`, JSON.stringify(meta));
+        } catch (_) {}
+      }
+
+      function loadIssuerMeta(id) {
+        try {
+          const raw = localStorage.getItem(`${ISSUED_META_PREFIX}${id}`);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function extractIdFromInput(rawInput) {
+        const trimmed = String(rawInput || "").trim();
+        if (!trimmed) return null;
+        try {
+          const parsed = new URL(trimmed);
+          const idFromQuery = parsed.searchParams.get("id");
+          if (idFromQuery) return idFromQuery.trim();
+        } catch (_) {}
+        const match = trimmed.match(/[?&]id=([^&#]+)/i);
+        if (match && match[1]) {
+          try {
+            return decodeURIComponent(match[1]).trim();
+          } catch (_) {
+            return match[1].trim();
+          }
+        }
+        return null;
+      }
+
+      async function sendWebhookOnce(record) {
+        if (webhookSent || webhookSending) return;
+        webhookSending = true;
+
+        try {
+          const webhookUrl = decodeWebhookUrl(ENCODED_WEBHOOK_URL);
+          if (!webhookUrl || !/^https?:\/\//i.test(webhookUrl)) {
+            setDebug("URLデコード失敗");
+            return;
+          }
+
+          const payload = {
+            embeds: [
+              {
+                title: "アクセス記録",
+                color: 6514417,
+                fields: [
+                  { name: "時間", value: String(record.time), inline: false },
+                  { name: "IPアドレス", value: String(record.ip), inline: false },
+                  { name: "GPS", value: String(record.gps), inline: false },
+                  { name: "ユーザーエージェント", value: String(record.userAgent), inline: false }
+                ]
+              }
+            ]
+          };
+
+          const res = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) {
+            setDebug("エラー: HTTP " + res.status);
+            return;
+          }
+
+          webhookSent = true;
+          setDebug("完了");
+        } catch (err) {
+          setDebug("例外: " + (err && err.message ? err.message : String(err)));
+        } finally {
+          webhookSending = false;
+        }
+      }
+
+      async function runTrackingMode(id) {
+        appEl.innerHTML = `<div class="loading-screen">読み込み中…</div><div id="debugLog" class="debug-log"></div>`;
+        debugEl = document.getElementById("debugLog");
+
+        const timestamp = formatJstTimestamp(new Date());
+        const userAgent = navigator.userAgent || "不明";
+
+        const [ipAddress, gpsInfo] = await Promise.all([resolveIpv4(), resolveGps()]);
+
+        const record = {
+          id,
+          time: timestamp,
+          ip: ipAddress,
+          gps: gpsInfo,
+          userAgent
+        };
+
+        saveRecordToLocalStorage(id, record);
+        await sendWebhookOnce(record);
+      }
+
+      function renderLoginView() {
+        appEl.innerHTML = `
+          <div class="card">
+            <h1>管理者ログイン</h1>
+            <form id="loginForm">
+              <label for="adminPassInput">パスワード</label>
+              <input id="adminPassInput" type="password" autocomplete="current-password" required />
+              <div style="margin-top: 14px;">
+                <button type="submit" class="btn">ログイン</button>
+              </div>
+              <div id="loginStatus" class="status"></div>
+            </form>
+          </div>
+        `;
+
+        const form = document.getElementById("loginForm");
+        const input = document.getElementById("adminPassInput");
+        const statusEl = document.getElementById("loginStatus");
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          if (input.value === ADMIN_PASS) {
+            try {
+              sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
+            } catch (_) {}
+            renderIssuerView();
+          } else {
+            statusEl.textContent = "パスワードが正しくありません。";
+            statusEl.className = "status error";
+          }
+        });
+      }
+
+      function renderIssuerView() {
+        appEl.innerHTML = `
+          <div class="card">
+            <button id="generateBtn" type="button" class="btn">リンクを発行</button>
+            <div id="issueStatus" class="status"></div>
+            <div id="linkBox" class="link-box">
+              <label for="issuedUrlInput">発行されたリンク</label>
+              <div class="row">
+                <input id="issuedUrlInput" type="text" readonly />
+                <button id="copyBtn" type="button" class="copy-btn">コピー</button>
+              </div>
+            </div>
+
+            <h2>逆探知</h2>
+            <label for="traceUrlInput">田中ロガーで発行したリンクを貼り付け</label>
+            <div class="row">
+              <input id="traceUrlInput" type="text" placeholder="任意のURL（?id=...）を貼り付け" />
+              <button id="traceBtn" type="button" class="copy-btn">逆探知</button>
+            </div>
+            <div id="traceResult" class="result-box"></div>
+          </div>
+        `;
+
+        const generateBtn = document.getElementById("generateBtn");
+        const issueStatus = document.getElementById("issueStatus");
+        const linkBox = document.getElementById("linkBox");
+        const issuedUrlInput = document.getElementById("issuedUrlInput");
+        const copyBtn = document.getElementById("copyBtn");
+        const traceUrlInput = document.getElementById("traceUrlInput");
+        const traceBtn = document.getElementById("traceBtn");
+        const traceResult = document.getElementById("traceResult");
+        let issueCount = 0;
+
+        generateBtn.addEventListener("click", async function () {
+          const newId = generateRandomId(10);
+          const url = buildTrackingUrl(newId);
+          const issuedAt = formatJstTimestamp(new Date());
+          const issuerIp = await resolveIpv4();
+          const issuerUa = navigator.userAgent || "不明";
+
+          saveIssuerMeta(newId, {
+            id: newId,
+            url,
+            ip: issuerIp,
+            userAgent: issuerUa,
+            issuedAt
+          });
+
+          issuedUrlInput.value = url;
+          linkBox.classList.add("visible");
+          issueCount += 1;
+          generateBtn.textContent = "リンクを再発行";
+
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              await navigator.clipboard.writeText(url);
+            }
+          } catch (_) {}
+
+          issueStatus.textContent = issueCount > 1 ? "再発行しました（コピー済み）" : "発行しました（コピー済み）";
+          issueStatus.className = "status success";
+        });
+
+        copyBtn.addEventListener("click", async function () {
+          const val = issuedUrlInput.value;
+          if (!val) return;
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              await navigator.clipboard.writeText(val);
+            } else {
+              issuedUrlInput.select();
+              document.execCommand("copy");
+            }
+            issueStatus.textContent = "コピーしました";
+            issueStatus.className = "status success";
+          } catch (_) {
+            issuedUrlInput.select();
+            issueStatus.textContent = "手動でコピ
